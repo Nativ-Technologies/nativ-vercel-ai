@@ -1,0 +1,76 @@
+{
+  "name": "nativ-vercel-ai",
+  "version": "0.1.0",
+  "description": "Nativ localization tools for the Vercel AI SDK — translate, search TM, and more as AI agent tools",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "npm run build:esm && npm run build:cjs && npm run build:cjs-pkg",
+    "build:esm": "tsc -p tsconfig.build.json",
+    "build:cjs": "tsc -p tsconfig.cjs.json",
+    "build:cjs-pkg": "echo '{\"type\":\"commonjs\"}' > dist/cjs/package.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "nativ",
+    "vercel",
+    "ai-sdk",
+    "ai",
+    "tools",
+    "localization",
+    "translation",
+    "i18n",
+    "l10n",
+    "culturalization",
+    "agent"
+  ],
+  "author": "Nativ <founders@usenativ.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nativ-Technologies/nativ-vercel-ai.git"
+  },
+  "homepage": "https://usenativ.com",
+  "bugs": {
+    "url": "https://github.com/Nativ-Technologies/nativ-vercel-ai/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "peerDependencies": {
+    "ai": ">=3.0.0",
+    "zod": ">=3.0.0"
+  },
+  "dependencies": {
+    "nativ-sdk": "^0.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "ai": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0",
+    "zod": "^3.24.0"
+  }
+}
