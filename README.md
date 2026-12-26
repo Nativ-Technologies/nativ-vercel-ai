@@ -1,9 +1,11 @@
 # nativ-vercel-ai
 
-Nativ localization tools for the [Vercel AI SDK](https://sdk.vercel.ai). Give any AI agent the ability to translate, search translation memory, and manage localization settings — all using your team's brand voice and style guides.
+AI localization and translation tools for the [Vercel AI SDK](https://ai-sdk.dev). They let any AI agent translate text and app strings with [Nativ](https://www.usenativ.com), using your team's own brand voice, glossary, style guides and translation memory.
 
 [![npm](https://img.shields.io/npm/v/nativ-vercel-ai)](https://www.npmjs.com/package/nativ-vercel-ai)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+Works with AI SDK 4, 5, 6 and 7, and with every model provider the SDK supports.
 
 ## Install
 
@@ -11,86 +13,54 @@ Nativ localization tools for the [Vercel AI SDK](https://sdk.vercel.ai). Give an
 npm install nativ-vercel-ai ai zod
 ```
 
+Create an API key in the [Nativ dashboard](https://dashboard.usenativ.com/settings?tab=api-keys), under Settings, API Keys. Put it in `NATIV_API_KEY`.
+
 ## Quick start
 
 ```ts
-import { generateText } from "ai";
+import { generateText, stepCountIs } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { createNativTools } from "nativ-vercel-ai";
 
-const nativTools = createNativTools(); // reads NATIV_API_KEY from env
-
 const { text } = await generateText({
-  model: openai("gpt-4o"),
-  tools: nativTools,
-  maxSteps: 5,
-  prompt: 'Translate "Welcome back!" into French, German, and Japanese.',
+  model: openai("your-model"), // any model that can call tools
+  tools: createNativTools(), // reads NATIV_API_KEY
+  stopWhen: stepCountIs(5),
+  prompt: 'Translate "Welcome back!" into French, German and Japanese.',
 });
 
 console.log(text);
 ```
 
-## Configuration
+On AI SDK 4, use `maxSteps: 5` in place of `stopWhen`.
+
+## Tools
+
+| Tool | What it does | Changes your workspace |
+|------|-------------|---|
+| `nativ_translate` | Translate one text, with the reason for the wording and any translation memory match | No |
+| `nativ_translate_batch` | Translate related strings together, such as an i18n file | No |
+| `nativ_search_translation_memory` | Find wording your team already approved | No |
+| `nativ_add_translation_memory` | Save an approved translation | Yes |
+| `nativ_get_languages` | List your languages and their formality | No |
+| `nativ_get_style_guides` | Read your style guides | No |
+| `nativ_get_brand_voice` | Read your brand voice | No |
+| `nativ_get_tm_stats` | Count translation memory entries | No |
+
+Translating uses Nativ credits. `nativ_translate_batch` sends up to 32 texts in one paid request.
+
+When a call fails, the model gets a message that says what went wrong and what to do next, for example that the workspace is out of credits.
+
+### Use only some of them
 
 ```ts
-// Pass options explicitly
-const tools = createNativTools({
-  apiKey: "nativ_...",
-  baseUrl: "https://api.usenativ.com",  // default
-  timeout: 120_000,                      // default: 2 minutes
-});
+const { nativ_translate, nativ_get_languages } = createNativTools();
 
-// Or set environment variable
-// NATIV_API_KEY=nativ_...
-const tools = createNativTools();
-```
-
-Get your API key at [dashboard.usenativ.com](https://dashboard.usenativ.com) → Settings → API Keys.
-
-## Available tools
-
-| Tool | Description |
-|------|-------------|
-| `nativ_translate` | Translate text with cultural adaptation, TM matching, and rationale |
-| `nativ_translate_batch` | Translate multiple texts to the same target language |
-| `nativ_search_translation_memory` | Search existing translations for consistency |
-| `nativ_add_translation_memory` | Store an approved translation for future reuse |
-| `nativ_get_languages` | List configured languages with formality settings |
-| `nativ_get_style_guides` | Get all style guides |
-| `nativ_get_brand_voice` | Get the brand voice prompt |
-| `nativ_get_tm_stats` | Translation memory statistics |
-
-## Use with `streamText`
-
-```ts
-import { streamText } from "ai";
-import { openai } from "@ai-sdk/openai";
-import { createNativTools } from "nativ-vercel-ai";
-
-const result = streamText({
-  model: openai("gpt-4o"),
-  tools: createNativTools(),
-  maxSteps: 5,
-  prompt: "What languages do we support?",
-});
-
-for await (const chunk of result.textStream) {
-  process.stdout.write(chunk);
-}
-```
-
-## Cherry-pick tools
-
-```ts
-const allTools = createNativTools();
-
-// Only expose translate to the model
 const { text } = await generateText({
-  model: openai("gpt-4o"),
-  tools: {
-    nativ_translate: allTools.nativ_translate,
-  },
-  prompt: 'Say "Thank you" in Korean',
+  model,
+  tools: { nativ_translate, nativ_get_languages },
+  stopWhen: stepCountIs(5),
+  prompt: 'Say "Thank you" in Korean, for a receipt.',
 });
 ```
 
@@ -98,36 +68,52 @@ const { text } = await generateText({
 
 ```ts
 // app/api/chat/route.ts
-import { streamText } from "ai";
+import { convertToModelMessages, stepCountIs, streamText } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { createNativTools } from "nativ-vercel-ai";
 
-export async function POST(req: Request) {
-  const { messages } = await req.json();
+export async function POST(request: Request) {
+  const { messages } = await request.json();
 
   const result = streamText({
-    model: openai("gpt-4o"),
+    model: openai("your-model"),
     tools: createNativTools(),
-    maxSteps: 10,
-    messages,
+    stopWhen: stepCountIs(10),
+    messages: await convertToModelMessages(messages),
   });
 
-  return result.toDataStreamResponse();
+  return result.toUIMessageStreamResponse();
 }
 ```
 
-## How it works
+## Options
 
-`createNativTools()` instantiates a [nativ-sdk](https://www.npmjs.com/package/nativ-sdk) client and wraps each API method as a Vercel AI SDK `tool()` with typed Zod schemas. The tools are provider-agnostic — they work with OpenAI, Anthropic, Google, and any model the AI SDK supports.
+```ts
+const tools = createNativTools({
+  apiKey: "nativ_...", // default: NATIV_API_KEY
+  timeout: 120_000, // milliseconds. Default: 2 minutes
+});
+```
+
+## Images, dubbing and subtitles
+
+This package covers text. For the rest, connect your agent to the [Nativ MCP server](https://www.usenativ.com/integrations/mcp/) or call the [Node.js SDK](https://www.npmjs.com/package/nativ-sdk) from your own tools.
+
+## Upgrading from 0.1
+
+- Version 0.1 only works with AI SDK 4. With newer versions the model was not told about any tool arguments, so it could not translate. Version 0.2 fixes that.
+- Batches go to Nativ in one request for every 32 texts. Version 0.1 paid for each text separately.
+
+Tool names and arguments are the same.
 
 ## Related packages
 
 | Package | Description |
 |---------|-------------|
-| [nativ-sdk](https://www.npmjs.com/package/nativ-sdk) | Node.js/TypeScript SDK |
+| [nativ-sdk](https://www.npmjs.com/package/nativ-sdk) | Node.js and TypeScript SDK |
 | [nativ](https://pypi.org/project/nativ/) | Python SDK |
 | [langchain-nativ](https://pypi.org/project/langchain-nativ/) | LangChain tools |
-| [nativ-mcp](https://pypi.org/project/nativ-mcp/) | MCP server |
+| [nativ-mcp](https://www.npmjs.com/package/nativ-mcp) | MCP server for Claude, ChatGPT, Cursor and other AI apps |
 
 ## License
 

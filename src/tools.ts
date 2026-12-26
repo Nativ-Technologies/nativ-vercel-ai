@@ -1,7 +1,58 @@
 import { tool } from "ai";
+import type { Tool } from "ai";
 import { z } from "zod";
-import { Nativ } from "nativ-sdk";
+import { Nativ, NativError } from "nativ-sdk";
 import type { NativOptions } from "nativ-sdk";
+
+export type NativToolName =
+  | "nativ_translate"
+  | "nativ_translate_batch"
+  | "nativ_search_translation_memory"
+  | "nativ_add_translation_memory"
+  | "nativ_get_languages"
+  | "nativ_get_style_guides"
+  | "nativ_get_brand_voice"
+  | "nativ_get_tm_stats";
+
+/** A tool that every version of the AI SDK from 4 on accepts. */
+export type NativTool = Tool<any, any> & {
+  description: string;
+  inputSchema: any;
+  /** The same schema, under the name AI SDK 4 uses. */
+  parameters: any;
+  execute: (input: any, options?: any) => Promise<any>;
+};
+
+export type NativTools = Record<NativToolName, NativTool>;
+
+/**
+ * Define one tool for every version of the AI SDK.
+ *
+ * Version 5 renamed `parameters` to `inputSchema`. A tool with only the old
+ * name still loads in newer versions, but the model is told it takes no
+ * arguments and cannot use it. Setting both keeps version 4 working as well.
+ */
+function nativTool<Schema extends z.ZodTypeAny>(definition: {
+  description: string;
+  inputSchema: Schema;
+  execute: (input: z.infer<Schema>) => Promise<unknown>;
+}): NativTool {
+  return tool({
+    ...definition,
+    parameters: definition.inputSchema,
+    execute: async (input: z.infer<Schema>) => {
+      try {
+        return await definition.execute(input);
+      } catch (error) {
+        // The model only sees an error's message, so put the next step in it.
+        if (error instanceof NativError && error.hint) {
+          error.message = `${error.message.replace(/\.$/, "")}. ${error.hint}`;
+        }
+        throw error;
+      }
+    },
+  } as never) as never;
+}
 
 /**
  * Create all Nativ localization tools for the Vercel AI SDK.
@@ -9,16 +60,18 @@ import type { NativOptions } from "nativ-sdk";
  * Returns an object keyed by tool name, ready to pass to
  * `generateText({ tools })` or `streamText({ tools })`.
  */
-export function createNativTools(options?: NativOptions) {
+export function createNativTools(options?: NativOptions): NativTools {
   const client = new Nativ(options);
 
   return {
-    nativ_translate: tool({
+    nativ_translate: nativTool({
       description:
-        "Translate text into a target language using Nativ's AI localization engine. " +
-        "Automatically applies the team's translation memory, brand voice, and style guides. " +
-        "Returns the translated text along with TM match info and rationale.",
-      parameters: z.object({
+        "Translate or localize (localise) one piece of text into another language in the team's " +
+        "brand voice: marketing copy, headlines, product text, UI copy. The workspace's " +
+        "translation memory, glossary and style guides apply automatically. Returns a draft " +
+        "translation with a short rationale and any translation memory match. Uses credits. For " +
+        "several related strings, use nativ_translate_batch.",
+      inputSchema: z.object({
         text: z.string().describe("The text to translate"),
         targetLanguage: z
           .string()
@@ -96,11 +149,14 @@ export function createNativTools(options?: NativOptions) {
       },
     }),
 
-    nativ_translate_batch: tool({
+    nativ_translate_batch: nativTool({
       description:
-        "Translate multiple texts to the same target language in one call. " +
-        "Useful for localizing lists of UI strings, menu items, or i18n files.",
-      parameters: z.object({
+        "Translate a list of related texts into one language in a single call: UI strings, i18n " +
+        "and locale files, labels, ad variations. Keeps terms consistent and preserves the " +
+        "order. Returns each original with its translation. Uses credits, but costs less than " +
+        "separate calls. In context, say what the strings are for and which placeholders to " +
+        "keep.",
+      inputSchema: z.object({
         texts: z.array(z.string()).describe("List of texts to translate"),
         targetLanguage: z
           .string()
@@ -132,6 +188,7 @@ export function createNativTools(options?: NativOptions) {
           sourceLanguageCode,
           context,
           formality,
+          sharedContext: true,
         });
 
         return results.map((r, i) => ({
@@ -141,12 +198,12 @@ export function createNativTools(options?: NativOptions) {
       },
     }),
 
-    nativ_search_translation_memory: tool({
+    nativ_search_translation_memory: nativTool({
       description:
-        "Search the translation memory for existing translations. " +
-        "Use this to check if translations already exist before creating new ones, " +
-        "or to find reference translations for consistency.",
-      parameters: z.object({
+        "Find wording the team has already translated or approved, by fuzzy match on the source " +
+        "text. Use it to reuse existing translations or check terminology. Returns matches with " +
+        "a 0-100 score.",
+      inputSchema: z.object({
         query: z.string().describe("Text to search for"),
         sourceLanguageCode: z
           .string()
@@ -188,10 +245,12 @@ export function createNativTools(options?: NativOptions) {
       },
     }),
 
-    nativ_add_translation_memory: tool({
+    nativ_add_translation_memory: nativTool({
       description:
-        "Add an entry to the translation memory so it is reused in future translations.",
-      parameters: z.object({
+        "Save an approved source and translation pair to translation memory, so future " +
+        "translations reuse it. This changes shared workspace data. Use it once the user has " +
+        "approved this exact wording.",
+      inputSchema: z.object({
         sourceText: z.string().describe("The original text"),
         targetText: z.string().describe("The approved translation"),
         sourceLanguageCode: z.string().describe('Source language code, e.g. "en"'),
@@ -228,11 +287,11 @@ export function createNativTools(options?: NativOptions) {
       },
     }),
 
-    nativ_get_languages: tool({
+    nativ_get_languages: nativTool({
       description:
-        "Get all languages configured in the Nativ workspace, " +
-        "including formality settings and custom style directives.",
-      parameters: z.object({}),
+        "List the languages set up in this Nativ workspace, with codes, formality and custom " +
+        "style notes. Use it to find valid target languages before translating.",
+      inputSchema: z.object({}),
       execute: async () => {
         const languages = await client.getLanguages();
         return languages.map((l) => ({
@@ -244,11 +303,10 @@ export function createNativTools(options?: NativOptions) {
       },
     }),
 
-    nativ_get_style_guides: tool({
+    nativ_get_style_guides: nativTool({
       description:
-        "Get all style guides configured for the workspace. " +
-        "Returns the titles, content, and enabled status of each guide.",
-      parameters: z.object({}),
+        "Read the workspace's style guides in full, and whether each one is switched on.",
+      inputSchema: z.object({}),
       execute: async () => {
         const guides = await client.getStyleGuides();
         return guides.map((g) => ({
@@ -260,11 +318,11 @@ export function createNativTools(options?: NativOptions) {
       },
     }),
 
-    nativ_get_brand_voice: tool({
+    nativ_get_brand_voice: nativTool({
       description:
-        "Get the brand voice prompt — the core localization personality " +
-        "that shapes all translations.",
-      parameters: z.object({}),
+        "Read the brand voice that shapes every translation in this workspace: tone, " +
+        "personality, terminology and localization rules.",
+      inputSchema: z.object({}),
       execute: async () => {
         const bv = await client.getBrandVoice();
         return {
@@ -274,11 +332,11 @@ export function createNativTools(options?: NativOptions) {
       },
     }),
 
-    nativ_get_tm_stats: tool({
+    nativ_get_tm_stats: nativTool({
       description:
-        "Get translation memory statistics: total entries, " +
-        "enabled/disabled counts, and breakdown by source type.",
-      parameters: z.object({}),
+        "Count translation memory entries: total, active and inactive, and how many came from " +
+        "each source.",
+      inputSchema: z.object({}),
       execute: async () => {
         const stats = await client.getTmStats();
         return {

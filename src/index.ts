@@ -3,16 +3,14 @@
  *
  * @example
  * ```ts
- * import { generateText } from "ai";
- * import { openai } from "@ai-sdk/openai";
+ * import { generateText, stepCountIs } from "ai";
  * import { createNativTools } from "nativ-vercel-ai";
  *
- * const nativTools = createNativTools(); // reads NATIV_API_KEY from env
- *
  * const { text } = await generateText({
- *   model: openai("gpt-4o"),
- *   tools: nativTools,
- *   prompt: 'Translate "Welcome back!" to French and Japanese',
+ *   model, // any model that can call tools
+ *   tools: createNativTools(), // reads NATIV_API_KEY from the environment
+ *   stopWhen: stepCountIs(5),
+ *   prompt: 'Translate "Welcome back!" into French and Japanese.',
  * });
  * ```
  *
@@ -20,4 +18,5 @@
  */
 
 export { createNativTools } from "./tools.js";
+export type { NativTool, NativToolName, NativTools } from "./tools.js";
 export { VERSION } from "./version.js";

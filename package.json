@@ -1,7 +1,7 @@
 {
   "name": "nativ-vercel-ai",
-  "version": "0.1.0",
-  "description": "Nativ localization tools for the Vercel AI SDK — translate, search TM, and more as AI agent tools",
+  "version": "0.2.0",
+  "description": "AI localization and translation tools for the Vercel AI SDK: translate text and i18n strings in your brand voice, with translation memory, glossary and style guides.",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -37,13 +37,18 @@
     "nativ",
     "vercel",
     "ai-sdk",
-    "ai",
+    "ai-sdk-tools",
+    "ai-tools",
+    "ai-agents",
     "tools",
     "localization",
+    "localisation",
     "translation",
+    "culturalization",
     "i18n",
     "l10n",
-    "culturalization",
+    "brand-voice",
+    "translation-memory",
     "agent"
   ],
   "author": "Nativ <founders@usenativ.com>",
@@ -52,7 +57,7 @@
     "type": "git",
     "url": "https://github.com/Nativ-Technologies/nativ-vercel-ai.git"
   },
-  "homepage": "https://usenativ.com",
+  "homepage": "https://www.usenativ.com/integrations/build/",
   "bugs": {
     "url": "https://github.com/Nativ-Technologies/nativ-vercel-ai/issues"
   },
@@ -64,13 +69,13 @@
     "zod": ">=3.0.0"
   },
   "dependencies": {
-    "nativ-sdk": "^0.1.4"
+    "nativ-sdk": "^0.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.13.5",
-    "ai": "^4.0.0",
+    "ai": "^7.1.20",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0",
-    "zod": "^3.24.0"
+    "zod": "^4.6.7"
   }
 }

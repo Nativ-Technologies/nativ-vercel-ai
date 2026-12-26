@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createNativTools } from "../src/tools.js";
 
-vi.mock("nativ-sdk", () => {
+vi.mock("nativ-sdk", async (original) => {
   const mockClient = {
     translate: vi.fn(),
     translateBatch: vi.fn(),
@@ -14,12 +14,13 @@ vi.mock("nativ-sdk", () => {
   };
 
   return {
+    ...(await original<typeof import("nativ-sdk")>()),
     Nativ: vi.fn(() => mockClient),
     __mockClient: mockClient,
   };
 });
 
-import { Nativ } from "nativ-sdk";
+import { InsufficientCreditsError, Nativ } from "nativ-sdk";
 
 function getMockClient() {
   return (Nativ as unknown as ReturnType<typeof vi.fn>).mock.results[0]
@@ -45,11 +46,12 @@ describe("createNativTools", () => {
     ]);
   });
 
-  it("each tool has description, parameters, and execute", () => {
+  it("each tool has a description, arguments and execute", () => {
     const tools = createNativTools({ apiKey: "nativ_test" });
     for (const [name, t] of Object.entries(tools)) {
       expect(t.description, `${name} missing description`).toBeTruthy();
-      expect(t.parameters, `${name} missing parameters`).toBeTruthy();
+      expect(t.inputSchema, `${name} missing arguments`).toBeTruthy();
+      expect(t.parameters, `${name} missing arguments for AI SDK 4`).toBe(t.inputSchema);
       expect(t.execute, `${name} missing execute`).toBeTypeOf("function");
     }
   });
@@ -108,12 +110,22 @@ describe("createNativTools", () => {
     expect(mock.translateBatch).toHaveBeenCalledWith(
       ["Hello", "Goodbye"],
       "French",
-      expect.objectContaining({}),
+      expect.objectContaining({ sharedContext: true }),
     );
     expect(result).toEqual([
       { original: "Hello", translatedText: "Bonjour" },
       { original: "Goodbye", translatedText: "Au revoir" },
     ]);
+  });
+
+  it("tells the model what to do when a call fails", async () => {
+    const tools = createNativTools({ apiKey: "nativ_test" });
+    getMockClient().translate.mockRejectedValue(
+      new InsufficientCreditsError("Insufficient credits", { statusCode: 402 }),
+    );
+    const call = tools.nativ_translate.execute({ text: "Hello", targetLanguage: "French" });
+    await expect(call).rejects.toBeInstanceOf(InsufficientCreditsError);
+    await expect(call).rejects.toThrow(/^Insufficient credits\. .*dashboard\.usenativ\.com/);
   });
 
   it("nativ_search_translation_memory calls client.searchTm", async () => {

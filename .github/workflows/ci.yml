@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [18, 20, 22]
+        node-version: [22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,3 +22,22 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # People use this package with several AI SDK versions. Test each one.
+  ai-sdk:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { ai: 4, zod: 3 }
+          - { ai: 5, zod: 4 }
+          - { ai: 6, zod: 4 }
+          - { ai: 7, zod: 4 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save ai@${{ matrix.ai }} zod@${{ matrix.zod }}
+      - run: npm run lint
+      - run: npm test
