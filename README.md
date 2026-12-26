@@ -113,7 +113,7 @@ Tool names and arguments are the same.
 | [nativ-sdk](https://www.npmjs.com/package/nativ-sdk) | Node.js and TypeScript SDK |
 | [nativ](https://pypi.org/project/nativ/) | Python SDK |
 | [langchain-nativ](https://pypi.org/project/langchain-nativ/) | LangChain tools |
-| [nativ-mcp](https://www.npmjs.com/package/nativ-mcp) | MCP server for Claude, ChatGPT, Cursor and other AI apps |
+| [nativ-mcp](https://www.npmjs.com/package/nativ-mcp) | MCP server for Claude, ChatGPT, Grok Build and other AI apps |
 
 ## License
 
